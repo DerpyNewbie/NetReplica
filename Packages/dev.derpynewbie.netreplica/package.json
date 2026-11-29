@@ -1,0 +1,27 @@
+{
+  "name": "dev.derpynewbie.netreplica",
+  "version": "0.1.0",
+  "displayName": "NetReplica",
+  "description": "Event-based networking for UdonSharp: replicated objects and events, runtime spawning, versioned ownership and state, body anchors, and a desync checker.",
+  "unity": "6000.0",
+  "license": "MIT",
+  "author": {
+    "name": "DerpyNewbie",
+    "email": "contact@derpynewbie.dev",
+    "url": "https://github.com/derpynewbie"
+  },
+  "documentationUrl": "https://github.com/DerpyNewbie/NetReplica/blob/HEAD/Packages/dev.derpynewbie.netreplica/README.md",
+  "changelogUrl": "https://github.com/DerpyNewbie/NetReplica/blob/HEAD/Packages/dev.derpynewbie.netreplica/CHANGELOG.md",
+  "licensesUrl": "https://github.com/DerpyNewbie/NetReplica/blob/HEAD/Packages/dev.derpynewbie.netreplica/LICENSE.md",
+  "keywords": [
+    "vrchat",
+    "udon",
+    "udonsharp",
+    "networking",
+    "multiplayer"
+  ],
+  "vpmDependencies": {
+    "com.vrchat.worlds": ">=3.11.0-beta.1"
+  },
+  "hideInEditor": false
+}
