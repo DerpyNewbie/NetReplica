@@ -54,6 +54,16 @@ jobs:
           package-path: ${{ env.unityPackage }}
           include-files: metaList
 
+      - name: Extract release notes from CHANGELOG
+        run: |
+          awk -v ver="${{ steps.version.outputs.prop }}" '
+            /^## \[/ { if (found) exit; if (index($0, "[" ver "]")) { found = 1; next } }
+            found { print }
+          ' "Packages/${{ env.packageName }}/CHANGELOG.md" > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "::error::CHANGELOG.md has no entry for ${{ steps.version.outputs.prop }}"
+            exit 1
+          fi
 
       - name: Make Release
         uses: softprops/action-gh-release@1e07f4398721186383de40550babbdf2b84acfc5
@@ -65,4 +75,5 @@ jobs:
             ${{ env.unityPackage }}
             Packages/${{ env.packageName }}/package.json
           draft: false
-          generate_release_notes: true
+          body_path: release-notes.md
+          generate_release_notes: false
