@@ -23,5 +23,12 @@
   "vpmDependencies": {
     "com.vrchat.worlds": ">=3.11.0-beta.1"
   },
-  "hideInEditor": false
+  "hideInEditor": false,
+  "samples": [
+    {
+      "displayName": "Basic Demo",
+      "description": "A ready-to-test world with one station per feature: replicated events, versioned state, ownership, spawning, body anchors and hands, plus the debug menu. Requires TMP Essential Resources.",
+      "path": "Samples~/Basic Demo"
+    }
+  ]
 }

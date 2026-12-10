@@ -11,7 +11,9 @@ All notable changes to this package are documented here. The format follows
 - `ReplicatedVRCPickup`: syncs a `VRCPickup` through NetReplica instead of VRC Object Sync. Others see who holds
   it and in which hand (following the holder's `ReplicatedHand`, or their tracking data without one), drops and
   throws, and where it comes to rest, late joiners included. Simultaneous grabs settle on one holder; taking it
-  from another player's hand is optional.
+  from another player's hand is optional. The "Basic Demo" spawning station's crates and balls use it.
+- "Basic Demo" sample, importable from the Package Manager: a test world with a station for each feature
+  (replicated events, versioned state, ownership, spawning, body anchors and hands) and the debug menu.
 
 ### Fixed
 
