@@ -55,6 +55,12 @@ every client agreeing on ids, owners and state, late joiners included.
 `ReplicatedBehaviour`s must not declare `[UdonSynced]` fields or set a sync mode; the editor reports an error if
 they do.
 
+## Sample
+
+Import **Basic Demo** from the NetReplica entry in the Package Manager (**Samples** tab), then open
+`NetReplicaSample.unity`. It has a station for each feature, and the debug menu, and works on its own: test it with
+**Build & Test** using two or more clients, or upload it. See the sample's README for what each station shows.
+
 ## Spawning
 
 Any prefab with a `ReplicatedObject` on its root is spawnable. Call `NetReplicaManager.Spawn(prefab, position,
