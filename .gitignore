@@ -119,3 +119,5 @@ InitTestScene*.unity*
 # Personal JetBrains settings
 .idea/**/discord.xml
 .idea/**/dictionaries/
+
+/ClientSimStorage*

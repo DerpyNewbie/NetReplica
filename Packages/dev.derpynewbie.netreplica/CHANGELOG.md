@@ -4,6 +4,22 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `ReplicatedVRCPickup`: syncs a `VRCPickup` through NetReplica instead of VRC Object Sync. Others see who holds
+  it and in which hand (following the holder's `ReplicatedHand`, or their tracking data without one), drops and
+  throws, and where it comes to rest, late joiners included. Simultaneous grabs settle on one holder; taking it
+  from another player's hand is optional.
+
+### Fixed
+
+- `ReplicatedHand` no longer shows a player's hand in the wrong place to others after they join. It calibrated on
+  the first frame, often before the avatar's bones or IK were in place, and sent that offset. It now waits a few
+  frames, retries until the hand and its bone agree, catches avatar changes that arrive before `Start`, and
+  late joiners ignore an offset that was never calibrated.
+
 ## [0.1.0] - 2026-11-29
 
 First public release. Requires VRChat Worlds SDK 3.11.0-beta.1 or later on Unity 6000.0; the stable SDK

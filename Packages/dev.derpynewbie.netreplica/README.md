@@ -22,6 +22,7 @@ every client agreeing on ids, owners and state, late joiners included.
 - **Runtime spawning and despawning** of prefabs or scene objects, kept in step for late joiners.
 - **Versioned state** for behaviours whose state late joiners need.
 - **Body anchors**: holsters, slings and other per-player points that follow a humanoid bone.
+- **Pickups**: `ReplicatedVRCPickup` shows who holds a `VRCPickup` and where it lands, without VRC Object Sync.
 - **Debug tools**: an event log, an in-world debug menu, a desync checker and a local network simulation.
 
 ## Quick start
@@ -58,6 +59,15 @@ they do.
 
 Any prefab with a `ReplicatedObject` on its root is spawnable. Call `NetReplicaManager.Spawn(prefab, position,
 rotation)` on one client, or use the `ReplicatedSpawner` and `ReplicatedDespawner` components.
+
+## Pickups
+
+Add a `ReplicatedVRCPickup` next to a `VRCPickup` (and its Rigidbody), under a `ReplicatedObject`, and leave out
+VRC Object Sync. Grabbing it takes the ReplicatedObject over and tells everyone which hand holds it; they place it
+at that hand each frame, so holding costs no bandwidth. A drop sends the pose and velocity, each client simulates
+the fall, and the dropper sends the resting pose once the rigidbody sleeps. Give players `ReplicatedHand`s
+(PlayerObjects) for the held object to sit where its holder sees it; without them, others use the hand's tracking
+data.
 
 ## Debugging
 
