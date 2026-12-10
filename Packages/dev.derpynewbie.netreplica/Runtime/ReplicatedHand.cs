@@ -34,6 +34,18 @@ namespace DerpyNewbie.NetReplica
         /// </summary>
         public const int InvalidHandId = 0;
 
+        /// <summary>Bones aren't settled on the frame the avatar changes or the player spawns.</summary>
+        private const int CalibrateDelayFrames = 2;
+        /// <summary>Frames between attempts while the avatar is still loading or its IK hasn't caught up.</summary>
+        private const int CalibrateRetryFrames = 10;
+        /// <summary>Attempts before giving up until the next avatar change (about 3 s at 60 fps).</summary>
+        private const int MaxCalibrateAttempts = 20;
+        /// <summary>
+        /// Furthest the hand pose may be from its bone, in metres at a 1.6 m eye height, for a calibration to count.
+        /// Further means the bones and tracking data disagree (avatar loading, IK not settled, a teleport between
+        /// them), and the offset would put the hand in the wrong place for everyone else.
+        /// </summary>
+        private const float MaxCalibrateDistance = 1f;
 
         [SerializeField] private HandType handType;
         [Tooltip("Desktop only: where this hand sits in head space (x right, y up, z forward, metres at a 1.6 m eye " +
@@ -42,6 +54,9 @@ namespace DerpyNewbie.NetReplica
 
         [UdonSynced]
         private int _trackingTarget;
+        /// <summary>Whether the synced offset comes from a real calibration, not the defaults.</summary>
+        [UdonSynced]
+        private bool _offsetCalibrated;
 
         private VRCPlayerApi _targetPlayer;
         private int _playerId;
@@ -49,6 +64,8 @@ namespace DerpyNewbie.NetReplica
         private bool _initialized;
         private bool _hasOffset;
         private int _lastPoseUpdateFrame = -1;
+        private bool _calibrating;
+        private int _calibrateAttempts;
 
         [PublicAPI] public HandType HandType => handType;
         [PublicAPI] public HumanBodyBones Bone { get; private set; }
@@ -62,7 +79,15 @@ namespace DerpyNewbie.NetReplica
 
         private void Start()
         {
+            EnsureInit();
+            ScheduleRecalibrate();
+        }
+
+        private void EnsureInit()
+        {
+            if (_initialized) return;
             _targetPlayer = Networking.GetOwner(gameObject);
+            if (!Utilities.IsValid(_targetPlayer)) return;
             _isLocal = _targetPlayer.isLocal;
             _playerId = _targetPlayer.playerId;
             TrackingDataType = HandType == HandType.LEFT ? VRCPlayerApi.TrackingDataType.LeftHand : VRCPlayerApi.TrackingDataType.RightHand;
@@ -70,8 +95,6 @@ namespace DerpyNewbie.NetReplica
             // Remote replicas need a sane bone before the first deserialization arrives
             ApplyTrackingTarget((TrackingTarget)_trackingTarget);
             _initialized = true;
-
-            Recalibrate();
 
 #if NETREPLICA_VERBOSE
             Debug.Log($"{LogPrefix}Created hand {HandType}:{GetHandId()} for {_targetPlayer.displayName} ({_playerId})");
@@ -85,27 +108,28 @@ namespace DerpyNewbie.NetReplica
 
         public override void OnAvatarChanged(VRCPlayerApi player)
         {
-            if (player != _targetPlayer || !player.isLocal) return;
-
-            // Bones aren't settled on the frame the avatar swaps
-            SendCustomEventDelayedFrames(nameof(_Recalibrate), 2);
+            // May arrive before Start on the joining client, so don't rely on Start having run
+            EnsureInit();
+            if (!_isLocal || player != _targetPlayer) return;
+            ScheduleRecalibrate();
         }
 
         public override void OnAvatarEyeHeightChanged(VRCPlayerApi player, float prevEyeHeightAsMeters)
         {
-            if (player != _targetPlayer || !player.isLocal) return;
-
-            SendCustomEventDelayedFrames(nameof(_Recalibrate), 2);
+            EnsureInit();
+            if (!_isLocal || player != _targetPlayer) return;
+            ScheduleRecalibrate();
         }
 
         public override void OnInputMethodChanged(VRCInputMethod inputMethod)
         {
-            Recalibrate();
+            ScheduleRecalibrate();
         }
 
         public override void OnDeserialization()
         {
-            _hasOffset = true;
+            // A late joiner may get the defaults before the owner ever calibrated; those aren't an offset
+            _hasOffset = _offsetCalibrated;
             ApplyTrackingTarget((TrackingTarget)_trackingTarget);
         }
 
@@ -147,14 +171,42 @@ namespace DerpyNewbie.NetReplica
                 BoneAnchorMath.FromBoneLocalRotation(boneRot, AvatarOffsetRotation));
         }
 
-        public void _Recalibrate()
+        /// <summary>
+        /// Calibrates a few frames from now, then retries until the bones and tracking data agree. A call while one is
+        /// pending starts its attempts over.
+        /// </summary>
+        private void ScheduleRecalibrate()
         {
-            Recalibrate();
+            if (!_initialized || !_isLocal) return;
+            _calibrateAttempts = 0;
+            if (_calibrating) return;
+            _calibrating = true;
+            SendCustomEventDelayedFrames(nameof(_Recalibrate), CalibrateDelayFrames);
         }
 
-        private void Recalibrate()
+        public void _Recalibrate()
         {
-            if (!_initialized || !_isLocal || !Networking.IsOwner(gameObject)) return;
+            if (TryRecalibrate())
+            {
+                _calibrating = false;
+                return;
+            }
+
+            _calibrateAttempts++;
+            if (_calibrateAttempts >= MaxCalibrateAttempts)
+            {
+                _calibrating = false;
+                Debug.LogWarning($"{LogPrefix}Could not calibrate {HandType} hand: no humanoid bone, or it stays too far from the tracked pose. Others see it from tracking data");
+                return;
+            }
+
+            SendCustomEventDelayedFrames(nameof(_Recalibrate), CalibrateRetryFrames);
+        }
+
+        /// <returns>False if the pose can't be calibrated yet and should be tried again.</returns>
+        private bool TryRecalibrate()
+        {
+            if (!_initialized || !_isLocal || !Networking.IsOwner(gameObject)) return true;
 
             // Use VR state rather than the last input method so touching the keyboard in VR doesn't swap targets
             _trackingTarget = !_targetPlayer.IsUserInVR() ? (int)TrackingTarget.Head :
@@ -162,6 +214,8 @@ namespace DerpyNewbie.NetReplica
             ApplyTrackingTarget((TrackingTarget)_trackingTarget);
 
             var bonePos = _targetPlayer.GetBonePosition(Bone);
+            // No humanoid bone yet (avatar loading, or a generic avatar): an offset from the origin is meaningless
+            if (bonePos == Vector3.zero) return false;
             var boneRot = _targetPlayer.GetBoneRotation(Bone);
 
             // The hand pose as this client places it: the tracked hand in VR, the head-space point on desktop
@@ -179,12 +233,17 @@ namespace DerpyNewbie.NetReplica
                 handRot = trackingData.rotation * GetTrackingGripRotation();
             }
 
+            var scale = BoneAnchorMath.GetScale(_targetPlayer.GetAvatarEyeHeightAsMeters());
+            if (Vector3.Distance(bonePos, handPos) > MaxCalibrateDistance * scale) return false;
+
             // Offset from the bone, so others rebuild the same pose from the bone they see
             AvatarOffsetPosition = BoneAnchorMath.ToBoneLocalPosition(bonePos, boneRot, handPos);
             AvatarOffsetRotation = BoneAnchorMath.ToBoneLocalRotation(boneRot, handRot);
+            _offsetCalibrated = true;
             _hasOffset = true;
 
             RequestSerialization();
+            return true;
         }
 
         /// <summary>Turns VRChat's hand tracking rotation into the hand's grip rotation.</summary>
